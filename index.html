@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LeadList AI</title>
+<style>
+:root{
+  --bg:#f6f7fb;--panel:#fff;--text:#15171a;--muted:#6f7480;--line:#e7e9ee;
+  --accent:#17191c;--soft:#f0f2f6;--high:#e8f7ef;--highText:#16734b;--med:#fff4dc;--medText:#9a6500;--low:#feecec;--lowText:#a83a3a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+button,input{font:inherit}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.sidebar{background:#111317;color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh}
+.logo{font-weight:800;font-size:20px;margin:2px 8px 26px}.logo span{opacity:.58;font-weight:600}
+.nav{display:grid;gap:8px}.nav button{border:0;background:transparent;color:#b7bbc3;text-align:left;padding:11px 12px;border-radius:10px;cursor:pointer}.nav button.active,.nav button:hover{background:#1b1e24;color:white}
+.main{padding:34px;max-width:1500px;width:100%;margin:0 auto}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:22px}.top h1{margin:0;font-size:28px}.top p{margin:5px 0 0;color:var(--muted)}
+.btn{border:1px solid var(--line);background:#fff;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:650}.btn:hover{background:#fafafa}.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.stat-label{color:var(--muted);font-size:13px}.stat-value{font-size:29px;font-weight:800;margin-top:8px}
+.upload{border:1.5px dashed #ccd0d8;background:#fff;border-radius:14px;padding:26px;text-align:center;margin-bottom:18px}.upload.drag{background:#f1f4f9;border-color:#8993a3}.upload h3{margin:4px 0 7px}.upload p{color:var(--muted);margin:0 0 14px}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.filters{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:#fff;padding:8px 11px;border-radius:999px;cursor:pointer;font-size:13px}.chip.active{background:#111317;color:#fff;border-color:#111317}.search{min-width:260px;border:1px solid var(--line);padding:10px 12px;border-radius:10px;background:#fff}
+.table-wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:auto}table{border-collapse:collapse;width:100%;min-width:1050px}th,td{padding:13px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:14px}th{position:sticky;top:0;background:#fafbfc;color:#60656f;font-size:12px;text-transform:uppercase;letter-spacing:.03em}tr:hover td{background:#fcfcfd}.company{font-weight:750}.muted{color:var(--muted);font-size:12px;margin-top:3px}.score{display:inline-flex;min-width:42px;height:30px;border-radius:9px;align-items:center;justify-content:center;background:#f0f2f4;font-weight:800}.badge{display:inline-flex;padding:5px 9px;border-radius:999px;font-weight:700;font-size:12px}.high{background:var(--high);color:var(--highText)}.medium{background:var(--med);color:var(--medText)}.low{background:var(--low);color:var(--lowText)}.status{font-size:12px;font-weight:700;color:#5d6470}.status.analyzing::before{content:"";display:inline-block;width:8px;height:8px;border:2px solid #bbb;border-top-color:#111;border-radius:50%;margin-right:6px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.empty{padding:48px;text-align:center;color:var(--muted)}
+.drawer{position:fixed;right:0;top:0;width:min(480px,92vw);height:100vh;background:#fff;border-left:1px solid var(--line);box-shadow:-18px 0 55px rgba(0,0,0,.08);padding:24px;transform:translateX(101%);transition:.25s ease;z-index:20;overflow:auto}.drawer.open{transform:translateX(0)}.drawer-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.drawer h2{margin:10px 0 4px}.drawer h4{margin:24px 0 8px}.drawer-box{background:#f7f8fa;border:1px solid var(--line);border-radius:12px;padding:14px;line-height:1.55}.close{border:0;background:#f3f4f6;width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#111;color:#fff;padding:11px 15px;border-radius:10px;transition:.2s;z-index:30}.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{display:none}.main{padding:20px}.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr}.top{align-items:flex-start;flex-direction:column}.search{min-width:100%;width:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">LeadList <span>AI</span></div>
+    <div class="nav">
+      <button class="active">Dashboard</button>
+      <button>Lead Lists</button>
+      <button>Settings</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <div><h1>Lead Analysis</h1><p>Upload prospects, score them and generate personalized outreach.</p></div>
+      <div style="display:flex;gap:8px">
+        <button id="demoBtn" class="btn">Load demo</button>
+        <button id="exportBtn" class="btn" disabled>Export CSV</button>
+        <button id="analyzeBtn" class="btn primary" disabled>Analyze leads</button>
+      </div>
+    </div>
+
+    <section class="grid">
+      <div class="card"><div class="stat-label">Total leads</div><div id="sTotal" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">High fit</div><div id="sHigh" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Medium fit</div><div id="sMed" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Low fit</div><div id="sLow" class="stat-value">0</div></div>
+    </section>
+
+    <section id="drop" class="upload">
+      <h3>Drop your lead list here</h3>
+      <p>CSV columns: <b>company</b>, website, description</p>
+      <input id="file" type="file" accept=".csv,text/csv" hidden />
+      <button class="btn" id="chooseBtn">Choose file</button>
+    </section>
+
+    <div class="toolbar">
+      <div class="filters" id="filters">
+        <button class="chip active" data-filter="all">All</button>
+        <button class="chip" data-filter="high">High fit</button>
+        <button class="chip" data-filter="medium">Medium fit</button>
+        <button class="chip" data-filter="low">Low fit</button>
+      </div>
+      <input id="search" class="search" placeholder="Search company..." />
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Company</th><th>Score</th><th>Quality</th><th>Reason</th><th>Personalized message</th><th>Status</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="empty" class="empty">Upload a CSV or load demo data to start.</div>
+    </div>
+  </main>
+</div>
+
+<aside id="drawer" class="drawer">
+  <div class="drawer-head"><div><div class="muted">Lead details</div><h2 id="dCompany"></h2></div><button id="closeDrawer" class="close">×</button></div>
+  <div id="dWebsite" class="muted"></div>
+  <h4>Fit score</h4><div id="dScore"></div>
+  <h4>Why this lead</h4><div id="dReason" class="drawer-box"></div>
+  <h4>Suggested outreach</h4><div id="dMessage" class="drawer-box"></div>
+  <button id="copyBtn" class="btn primary" style="margin-top:12px">Copy message</button>
+</aside>
+<div id="toast" class="toast">Done</div>
+
+<script>
+let leads=[]; let filter='all'; let search=''; let selected=null;
+const $=s=>document.querySelector(s);
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
+function csvParse(text){
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i], n=text[i+1];
+    if(c==='"' && q && n==='"'){cell+='"';i++;continue}
+    if(c==='"'){q=!q;continue}
+    if(c===','&&!q){row.push(cell);cell='';continue}
+    if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&n==='\n')i++;row.push(cell);cell='';if(row.some(x=>x.trim()!==''))rows.push(row);row=[];continue}
+    cell+=c;
+  }
+  row.push(cell); if(row.some(x=>x.trim()!==''))rows.push(row);
+  if(!rows.length)return [];
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  return rows.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()]))).filter(x=>x.company);
+}
+function quality(score){return score>=80?'high':score>=50?'medium':'low'}
+function mockAnalyze(l,i){
+  const seed=[...l.company].reduce((a,c)=>a+c.charCodeAt(0),0)+(l.description||'').length*3+i*11;
+  const score=38+(seed%61); const q=quality(score);
+  let reason;
+  if(q==='high') reason=`${l.company} looks like a strong B2B fit with clear signals of growth and a likely need for more efficient outbound prospecting.`;
+  else if(q==='medium') reason=`${l.company} appears relevant, but more context about its sales motion and current acquisition channels would improve confidence.`;
+  else reason=`${l.company} has limited visible signals matching the current target profile, so it should be deprioritized for now.`;
+  const hook=l.website?`I came across ${l.company} and took a look at ${l.website.replace(/^https?:\/\//,'')}.`:`I came across ${l.company} while researching teams in your space.`;
+  const message=`Hi — ${hook} We help B2B teams turn raw prospect lists into prioritized leads and personalized outreach automatically. Thought this could be relevant for your sales workflow. Open to a quick look?`;
+  return {...l, score, quality:q, reason, message, status:'ready'};
+}
+function setLeads(raw){leads=raw.map(x=>({...x,score:null,quality:null,reason:'',message:'',status:'pending'}));render()}
+function render(){
+  const analyzed=leads.filter(x=>x.score!==null);
+  $('#sTotal').textContent=leads.length; $('#sHigh').textContent=analyzed.filter(x=>x.quality==='high').length; $('#sMed').textContent=analyzed.filter(x=>x.quality==='medium').length; $('#sLow').textContent=analyzed.filter(x=>x.quality==='low').length;
+  $('#analyzeBtn').disabled=!leads.length || leads.every(x=>x.status==='ready'); $('#exportBtn').disabled=!analyzed.length;
+  let rows=leads.filter(x=>(filter==='all'||x.quality===filter||(!x.quality&&filter==='all')) && x.company.toLowerCase().includes(search.toLowerCase()));
+  rows.sort((a,b)=>(b.score??-1)-(a.score??-1));
+  $('#empty').style.display=rows.length?'none':'block';
+  $('#tbody').innerHTML=rows.map((x)=>`<tr data-id="${leads.indexOf(x)}">
+    <td><div class="company">${esc(x.company)}</div><div class="muted">${esc(x.website||'No website')}</div></td>
+    <td>${x.score===null?'—':`<span class="score">${x.score}</span>`}</td>
+    <td>${x.quality?`<span class="badge ${x.quality}">${cap(x.quality)}</span>`:'—'}</td>
+    <td>${x.reason?esc(x.reason):'<span class="muted">Not analyzed</span>'}</td>
+    <td>${x.message?esc(x.message):'<span class="muted">Not generated</span>'}</td>
+    <td><span class="status ${x.status}">${cap(x.status)}</span></td>
+  </tr>`).join('');
+  [...document.querySelectorAll('tbody tr')].forEach(tr=>tr.onclick=()=>openLead(+tr.dataset.id));
+}
+function esc(s=''){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function cap(s){return s?s[0].toUpperCase()+s.slice(1):''}
+function openLead(i){selected=i;const x=leads[i];$('#dCompany').textContent=x.company;$('#dWebsite').textContent=x.website||'No website';$('#dScore').innerHTML=x.score===null?'Not analyzed':`<span class="score">${x.score}</span> <span class="badge ${x.quality}">${cap(x.quality)}</span>`;$('#dReason').textContent=x.reason||'Analyze this lead first.';$('#dMessage').textContent=x.message||'Analyze this lead first.';$('#drawer').classList.add('open')}
+function analyze(){
+  const btn=$('#analyzeBtn');btn.disabled=true; leads=leads.map(x=>x.status==='ready'?x:{...x,status:'analyzing'});render();
+  leads.forEach((x,i)=>{if(x.status==='ready')return; setTimeout(()=>{leads[i]=mockAnalyze(leads[i],i);render(); if(i===leads.length-1)toast('Analysis complete')},350+i*180)})
+}
+function toCsv(){
+  const cols=['company','website','description','lead_score','lead_quality','ai_reason','outreach_message'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const out=[cols.join(','),...leads.map(x=>[x.company,x.website,x.description,x.score,x.quality,x.reason,x.message].map(q).join(','))].join('\n');
+  const blob=new Blob([out],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='leadlist-enriched.csv';a.click();URL.revokeObjectURL(a.href);toast('CSV exported')
+}
+$('#chooseBtn').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const raw=csvParse(await f.text()); if(!raw.length||!raw[0].company){toast('CSV must contain company column');return}setLeads(raw);toast(`${raw.length} leads loaded`)};
+const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',async e=>{const f=e.dataTransfer.files[0];if(!f)return;const raw=csvParse(await f.text());setLeads(raw);toast(`${raw.length} leads loaded`)});
+$('#analyzeBtn').onclick=analyze; $('#exportBtn').onclick=toCsv;
+$('#demoBtn').onclick=()=>setLeads([
+  {company:'Acme Analytics',website:'https://acme.example',description:'B2B analytics platform expanding sales operations'},
+  {company:'Northstar Labs',website:'https://northstar.example',description:'AI infrastructure company for enterprise teams'},
+  {company:'BrightCart',website:'https://brightcart.example',description:'E-commerce enablement software for DTC brands'},
+  {company:'LocalWorks Studio',website:'',description:'Small creative studio serving local clients'},
+  {company:'Atlas Security',website:'https://atlas.example',description:'Cybersecurity SaaS for mid-market companies'}
+]);
+$('#filters').onclick=e=>{if(!e.target.dataset.filter)return;filter=e.target.dataset.filter;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===e.target));render()};
+$('#search').oninput=e=>{search=e.target.value;render()};
+$('#closeDrawer').onclick=()=>$('#drawer').classList.remove('open');
+$('#copyBtn').onclick=async()=>{if(selected===null||!leads[selected].message)return;await navigator.clipboard.writeText(leads[selected].message);toast('Message copied')};
+render();
+</script>
+</body>
+</html>
