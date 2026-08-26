@@ -42,7 +42,7 @@ th{font-size:11px;color:#8c919a;font-weight:800;text-transform:uppercase;letter-
 .company-name{font-weight:800}.company-meta{color:#9a9fa8;font-size:11px;margin-top:3px}.score-ring{--p:0;width:42px;height:42px;border-radius:50%;background:conic-gradient(#17191d calc(var(--p)*1%),#eceef2 0);display:grid;place-items:center;position:relative}
 .score-ring::after{content:"";position:absolute;width:32px;height:32px;border-radius:50%;background:#fff}.score-ring strong{position:relative;z-index:1;font-size:11px}
 .badge{display:inline-flex;padding:6px 9px;border-radius:999px;font-size:11px;font-weight:800}.high{background:var(--high-bg);color:var(--high)}.medium{background:var(--med-bg);color:var(--med)}.low{background:var(--low-bg);color:var(--low)}
-.reason{max-width:360px;color:#525862;line-height:1.45}.status{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:#686e78;font-weight:750}.status-dot{width:7px;height:7px;border-radius:50%;background:#b9bec6}.status.ready .status-dot{background:#21a875}.status.analyzing .status-dot{background:#111317;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.35}}
+.reason{max-width:360px;color:#525862;line-height:1.45}.signal-chip{display:inline-flex;align-items:center;margin-top:6px;padding:5px 8px;border-radius:999px;background:#f1f3f6;color:#59606b;font-size:10px;font-weight:800;letter-spacing:.02em}.status{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:#686e78;font-weight:750}.status-dot{width:7px;height:7px;border-radius:50%;background:#b9bec6}.status.ready .status-dot{background:#21a875}.status.analyzing .status-dot{background:#111317;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.35}}
 .arrow-btn{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:9px;color:#737985}.empty{padding:65px 24px;text-align:center;color:var(--muted)}.empty strong{display:block;color:#3f444c;margin-bottom:6px}
 .backdrop{position:fixed;inset:0;background:rgba(17,19,23,.2);opacity:0;pointer-events:none;transition:.2s;z-index:39}.backdrop.show{opacity:1;pointer-events:auto}
 .drawer{position:fixed;right:0;top:0;height:100vh;width:min(520px,94vw);background:#fff;z-index:40;transform:translateX(101%);transition:.24s ease;padding:26px;overflow:auto;box-shadow:-30px 0 70px rgba(18,22,30,.12)}
@@ -70,7 +70,7 @@ th{font-size:11px;color:#8c919a;font-weight:800;text-transform:uppercase;letter-
     <p>Upload a lead list, prioritize the best-fit companies and generate personalized outreach in minutes.</p>
   </div>
   <div class="hero-actions">
-    <button id="demoBtn" class="btn">Try demo</button>
+    <button id="demoBtn" class="btn">Try live demo</button>
     <button id="exportBtn" class="btn" disabled>Export CSV</button>
     <button id="analyzeBtn" class="btn primary" disabled>Analyze leads</button>
   </div>
@@ -146,6 +146,7 @@ function csvParse(text){
   return rows.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()]))).filter(x=>x.company);
 }
 function signal(l){
+  if(l.demoSignal&&l.demoAngle)return[l.demoSignal,l.demoAngle];
   const d=(l.description||'').toLowerCase();
   if(/security|cyber|compliance/.test(d))return['a security-focused offer where targeted B2B outreach can be especially valuable','Given your focus on security, a faster way to qualify target accounts and tailor outbound messages could be useful.'];
   if(/analytics|data|saas|software|platform/.test(d))return['a software-led business with a clear fit for structured outbound prospecting','For a B2B software team, prioritizing the right accounts before reps spend time on outreach can make prospecting much more efficient.'];
@@ -156,12 +157,14 @@ function signal(l){
 function mockAnalyze(l,i){
   const seed=[...l.company].reduce((a,c)=>a+c.charCodeAt(0),0)+(l.description||'').length*3+i*11;
   const score=Number.isFinite(l.demoScore)?l.demoScore:42+(seed%55),q=quality(score),s=signal(l);
-  const reason=q==='high'?`Strong fit: ${l.company} shows ${s[0]}. This makes it a high-priority account for personalized outreach.`:
-    q==='medium'?`Potential fit: ${l.company} looks relevant, but the buying signal is less explicit. A quick website or LinkedIn check would improve confidence before outreach.`:
-    `Lower priority: ${l.company} has limited visible signals for the current target profile. Keep it in the list, but focus on stronger accounts first.`;
-  const domain=l.website?l.website.replace(/^https?:\/\//,'').replace(/\/$/,''):'';
-  const intro=domain?`I was looking at ${l.company} (${domain})`:`I came across ${l.company}`;
-  const message=`Hi — ${intro}. ${s[1]} I’m building LeadList AI for exactly that workflow. Happy to share a quick demo if it’s relevant.`;
+  const reason=q==='high'
+    ?`Strong fit: ${l.company} shows ${s[0]}. This creates a clear reason to prioritize the account now.`
+    :q==='medium'
+      ?`Potential fit: ${l.company} is relevant, but the buying signal is less explicit. A quick website or LinkedIn check would improve confidence before outreach.`
+      :`Lower priority: ${l.company} has limited visible signals for the current target profile. Keep it in the list, but focus on stronger accounts first.`;
+  const firstName=l.contactName?l.contactName.split(' ')[0]:'there';
+  const intro=l.demoTrigger?`I was looking at ${l.company} and noticed ${l.demoTrigger.toLowerCase()}.`:`I came across ${l.company}.`;
+  const message=`Hi ${firstName} — ${intro} ${s[1]} I built LeadList AI to rank accounts and generate outreach from those signals automatically. Worth a 2-minute look?`;
   return {...l,score,quality:q,reason,message,status:'ready'};
 }
 function setLeads(raw){leads=raw.map(x=>({...x,score:null,quality:null,reason:'',message:'',status:'pending'}));filter='all';document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));render()}
@@ -175,23 +178,23 @@ function render(){
     <td><div class="company-cell"><div class="avatar">${esc(initials(x.company))}</div><div><div class="company-name">${esc(x.company)}</div><div class="company-meta">${esc(x.website||'No website')}</div></div></div></td>
     <td>${x.score===null?'—':`<div class="score-ring" style="--p:${x.score}"><strong>${x.score}</strong></div>`}</td>
     <td>${x.quality?`<span class="badge ${x.quality}">${x.quality==='high'?'High fit':x.quality==='medium'?'Medium':'Low'}</span>`:'—'}</td>
-    <td class="reason">${x.reason?esc(x.reason):'<span style="color:#a0a5ae">Analyze to see why this account fits.</span>'}</td>
+    <td class="reason">${x.reason?esc(x.reason):'<span style="color:#a0a5ae">Analyze to see why this account fits.</span>'}${x.demoTrigger?`<div class="signal-chip">↗ ${esc(x.demoTrigger)}</div>`:''}</td>
     <td><span class="status ${x.status}"><span class="status-dot"></span>${cap(x.status)}</span></td>
     <td><button class="arrow-btn">→</button></td></tr>`).join('');
   [...document.querySelectorAll('tbody tr')].forEach(tr=>tr.onclick=()=>openLead(+tr.dataset.id));
 }
-function openLead(i){selected=i;const x=leads[i];$('#dCompany').textContent=x.company;$('#dWebsite').textContent=x.website||'No website available';$('#dScoreNumber').textContent=x.score===null?'—':`${x.score}/100`;$('#dBadge').innerHTML=x.quality?`<span class="badge ${x.quality}">${x.quality==='high'?'High fit':x.quality==='medium'?'Medium fit':'Low fit'}</span>`:'';$('#dReason').textContent=x.reason||'Analyze this lead to generate a qualification reason.';$('#dMessage').textContent=x.message||'Analyze this lead to generate a personalized outreach message.';$('#drawer').classList.add('open');$('#backdrop').classList.add('show')}
+function openLead(i){selected=i;const x=leads[i];$('#dCompany').textContent=x.company;$('#dWebsite').textContent=(x.contactName?`${x.contactName} · `:'')+(x.website||'No website available')+(x.demoTrigger?` · Signal: ${x.demoTrigger}`:'');$('#dScoreNumber').textContent=x.score===null?'—':`${x.score}/100`;$('#dBadge').innerHTML=x.quality?`<span class="badge ${x.quality}">${x.quality==='high'?'High fit':x.quality==='medium'?'Medium fit':'Low fit'}</span>`:'';$('#dReason').textContent=x.reason||'Analyze this lead to generate a qualification reason.';$('#dMessage').textContent=x.message||'Analyze this lead to generate a personalized outreach message.';$('#drawer').classList.add('open');$('#backdrop').classList.add('show')}
 function closeDrawer(){$('#drawer').classList.remove('open');$('#backdrop').classList.remove('show')}
 function analyze(){const pending=[];leads=leads.map((x,i)=>{if(x.status==='ready')return x;pending.push(i);return {...x,status:'analyzing'}});render();pending.forEach((idx,o)=>setTimeout(()=>{leads[idx]=mockAnalyze(leads[idx],idx);render();if(o===pending.length-1)toast('Analysis complete')},260+o*160))}
 function toCsv(){const cols=['company','website','description','lead_score','lead_quality','ai_reason','outreach_message'],q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const out=[cols.join(','),...leads.map(x=>[x.company,x.website,x.description,x.score,x.quality,x.reason,x.message].map(q).join(','))].join('\n');const blob=new Blob([out],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='leadlist-ai-results.csv';a.click();URL.revokeObjectURL(a.href);toast('CSV exported')}
 const demo=[
-  {company:'Acme Analytics',website:'https://acme.example',description:'B2B analytics SaaS helping revenue teams understand pipeline performance.',demoScore:94},
-  {company:'Atlas Security',website:'https://atlas.example',description:'Cybersecurity platform for mid-market companies with a growing sales team.',demoScore:88},
-  {company:'LocalWorks Studio',website:'',description:'Digital marketing agency serving local and regional B2B clients.',demoScore:73},
-  {company:'Northstar Labs',website:'https://northstar.example',description:'Product development studio building custom software for startups.',demoScore:58},
-  {company:'BrightCart',website:'https://brightcart.example',description:'Small ecommerce storefront focused primarily on direct-to-consumer retail.',demoScore:43}
-];
-$('#demoBtn').onclick=()=>{setLeads(demo);toast('Demo loaded');setTimeout(analyze,180)};$('#analyzeBtn').onclick=analyze;$('#exportBtn').onclick=toCsv;$('#chooseBtn').onclick=()=>$('#file').click();
+  {company:'NovaMetrics',website:'https://novametrics.example',contactName:'Sarah Chen',description:'B2B revenue analytics SaaS for mid-market sales teams.',demoScore:96,demoTrigger:'Hiring 6 new sales reps',demoSignal:'active sales-team expansion and a product built for revenue teams',demoAngle:'With six new sales hires, keeping prospect research consistent usually becomes harder fast. Automating account scoring and first-line personalization can help reps ramp without adding more manual research.'},
+  {company:'SentinelCloud',website:'https://sentinelcloud.example',contactName:'Michael Brooks',description:'Cybersecurity platform selling to mid-market and enterprise companies.',demoScore:92,demoTrigger:'Launched a new mid-market package',demoSignal:'a new mid-market offer that likely requires higher-volume outbound prospecting',demoAngle:'A new mid-market package usually means a larger prospect universe. Prioritizing accounts by fit before SDRs start outreach can make that motion much more efficient.'},
+  {company:'GrowthForge',website:'https://growthforge.example',contactName:'Alex Morgan',description:'Performance marketing agency serving SaaS and B2B service companies.',demoScore:86,demoTrigger:'Expanding outbound acquisition',demoSignal:'an agency model actively expanding outbound acquisition',demoAngle:'For an agency growing outbound, turning raw company lists into ranked prospects and account-specific first messages can remove a lot of repetitive research.'},
+  {company:'HirePilot',website:'https://hirepilot.example',contactName:'Emma Wilson',description:'Recruiting agency specializing in technology and operations roles.',demoScore:71,demoTrigger:'Adding a new technology recruiting team',demoSignal:'a recruiting team that could benefit from better account prioritization',demoAngle:'For recruiting teams, lead scoring can help focus business-development time on companies with the strongest hiring signals.'},
+  {company:'BrightCart',website:'https://brightcart.example',contactName:'Daniel Lee',description:'Direct-to-consumer ecommerce brand focused on home accessories.',demoScore:44,demoTrigger:'Primarily consumer-focused',demoSignal:'limited alignment with the current B2B sales target profile',demoAngle:'The current workflow is optimized for B2B outbound teams, so this account is less likely to be a strong fit right now.'}
+]
+$('#demoBtn').onclick=()=>{setLeads(demo);toast('Demo loaded');setTimeout(analyze,180);setTimeout(()=>openLead(0),1450)};$('#analyzeBtn').onclick=analyze;$('#exportBtn').onclick=toCsv;$('#chooseBtn').onclick=()=>$('#file').click();
 $('#file').onchange=e=>readFile(e.target.files[0]);function readFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{const data=csvParse(r.result);if(!data.length)return toast('No valid company rows found');setLeads(data);toast(`${data.length} leads loaded`)};r.readAsText(f)}
 const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
 $('#filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(!b)return;filter=b.dataset.filter;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===b));render()};$('#search').oninput=e=>{search=e.target.value;render()};$('#closeDrawer').onclick=closeDrawer;$('#backdrop').onclick=closeDrawer;
